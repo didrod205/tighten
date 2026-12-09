@@ -1,6 +1,6 @@
 {
   "name": "tighten",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Offline style checks for clearer writing, with optional AI rewrites.",
   "main": "main.js",
   "scripts": {

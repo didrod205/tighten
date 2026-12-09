@@ -62,3 +62,4 @@
 .tighten-upgrade ul { padding-left: 20px; }
 .tighten-pro-box { padding: 4px 0; color: var(--text-muted); }
 .tighten-pro-box p { font-size: var(--font-ui-small); margin: 0 0 6px; }
+.tighten-trial { font-size: var(--font-ui-small); color: var(--text-accent); margin: 6px 0; }
