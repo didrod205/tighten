@@ -389,7 +389,10 @@ class RewriteModal extends Modal {
 		const n = changeCount(ops);
 		c.createDiv({ cls: "tighten-muted", text: n ? `${n} change${n === 1 ? "" : "s"}. Red is removed, green is added.` : "No changes needed. This text already reads well." });
 		const box = c.createDiv({ cls: "tighten-diff" });
-		for (const o of ops) box.createSpan({ cls: o.type === "eq" ? "" : `tighten-${o.type}`, text: o.text });
+		for (const o of ops) {
+			if (o.type === "eq") box.createSpan({ text: o.text });
+			else box.createEl(o.type, { cls: `tighten-${o.type}`, text: o.text });
+		}
 		if (this.remaining !== undefined) c.createDiv({ cls: "tighten-muted", text: `${this.remaining} AI requests left today.` });
 		const s = new Setting(c);
 		s.addButton((b) =>
