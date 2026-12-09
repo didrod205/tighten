@@ -2,7 +2,7 @@ import { App, Editor, ItemView, MarkdownView, Menu, Modal, Notice, Plugin, Plugi
 import { Extension, RangeSetBuilder } from "@codemirror/state";
 import { Decoration, DecorationSet, EditorView, ViewPlugin, ViewUpdate } from "@codemirror/view";
 import { Analysis, CheckKey, CheckOptions, DEFAULT_CHECKS, Issue, IssueType, LABELS, MAX_REWRITE_CHARS, analyze, changeCount, gradeLabel, paragraphAt, wordDiff } from "./core";
-import { BUY_URL, ProError, RewriteMode, activateLicense, deactivateLicense, rewriteText } from "./pro";
+import { Auth, ProError, RewriteMode, TRIAL_RUNS, activateLicense, buyUrl, deactivateLicense, newTrialId, rewriteText, utcDay } from "./pro";
 
 const VIEW_TYPE = "tighten-panel";
 const MAX_DOC = 300_000;
@@ -26,6 +26,9 @@ interface TightenSettings {
 	instanceId: string;
 	licenseEmail: string;
 	licensePlan: string;
+	trialId: string;
+	trialDay: string;
+	trialLeft: number;
 }
 
 const DEFAULT_SETTINGS: TightenSettings = {
@@ -39,6 +42,9 @@ const DEFAULT_SETTINGS: TightenSettings = {
 	instanceId: "",
 	licenseEmail: "",
 	licensePlan: "",
+	trialId: "",
+	trialDay: "",
+	trialLeft: TRIAL_RUNS,
 };
 
 const MARKS: Record<IssueType, Decoration> = Object.fromEntries(TYPES.map((t) => [t, Decoration.mark({ class: `tighten-mark tighten-${t}` })])) as Record<IssueType, Decoration>;
@@ -53,6 +59,10 @@ export default class TightenPlugin extends Plugin {
 
 	async onload() {
 		await this.loadSettings();
+		if (!this.settings.trialId) {
+			this.settings.trialId = newTrialId();
+			await this.saveData(this.settings);
+		}
 		this.registerView(VIEW_TYPE, (leaf) => new TightenView(leaf, this));
 		this.registerEditorExtension(this.extensions);
 		this.refreshExtensions();
@@ -111,6 +121,28 @@ export default class TightenPlugin extends Plugin {
 
 	get isPro() {
 		return !!(this.settings.licenseKey && this.settings.instanceId);
+	}
+
+	/** Free trial runs left today (UTC), as last reported by the server. */
+	get trialLeft(): number {
+		return this.settings.trialDay === utcDay() ? this.settings.trialLeft : TRIAL_RUNS;
+	}
+
+	trialText(): string {
+		const n = this.trialLeft;
+		return n > 0 ? `Free trial: ${n} AI rewrite${n === 1 ? "" : "s"} left today` : "Free trial used up for today";
+	}
+
+	auth(): Auth {
+		const s = this.settings;
+		return this.isPro ? { key: s.licenseKey, instanceId: s.instanceId } : { trialId: s.trialId };
+	}
+
+	async setTrialLeft(n: number) {
+		this.settings.trialDay = utcDay();
+		this.settings.trialLeft = Math.max(0, n);
+		await this.saveData(this.settings);
+		this.app.workspace.getLeavesOfType(VIEW_TYPE).forEach((l) => (l.view as TightenView).render());
 	}
 
 	checkOptions(): CheckOptions {
@@ -201,8 +233,8 @@ export default class TightenPlugin extends Plugin {
 			new Notice("Open a note first.");
 			return;
 		}
-		if (!this.isPro) {
-			this.upgrade("AI rewrites run on our server, so they are part of E:LAB Pro. The style checks and readability score stay free.");
+		if (!this.isPro && this.trialLeft <= 0) {
+			this.upgrade(`You have used today's free trial (${TRIAL_RUNS} AI rewrites). It comes back tomorrow (midnight UTC). E:LAB Pro gives you up to 150 AI requests a day. The style checks and readability score stay free.`, "limit");
 			return;
 		}
 		const text = ed.getValue();
@@ -220,9 +252,11 @@ export default class TightenPlugin extends Plugin {
 		}
 		const busy = new Notice("Tighten: rewriting…", 0);
 		try {
-			const r = await rewriteText(this.settings.licenseKey, this.settings.instanceId, original, mode);
+			const r = await rewriteText(this.auth(), original, mode);
 			busy.hide();
-			new RewriteModal(this.app, MODES.find((m) => m.mode === mode)!.name, original, r.text, r.remaining, (out) => {
+			if (r.trial) await this.setTrialLeft(r.trial.remaining);
+			const left = r.trial ? `Free trial: ${r.trial.remaining} AI rewrite${r.trial.remaining === 1 ? "" : "s"} left today.` : r.remaining !== undefined ? `${r.remaining} AI requests left today.` : undefined;
+			new RewriteModal(this.app, MODES.find((m) => m.mode === mode)!.name, original, r.text, left, !!r.trial, this, (out) => {
 				if (ed.getValue().slice(from, to) !== original) {
 					new Notice("The note changed while the AI was working. Nothing was replaced.");
 					return;
@@ -235,12 +269,15 @@ export default class TightenPlugin extends Plugin {
 		}
 	}
 
-	upgrade(reason: string) {
-		new UpgradeModal(this.app, this, reason).open();
+	upgrade(reason: string, from = "button") {
+		new UpgradeModal(this.app, this, reason, from).open();
 	}
 
 	handleProError(e: unknown) {
-		if (e instanceof ProError && e.status === 429) new InfoModal(this.app, "Daily limit reached", e.message + " The free style checks keep working.").open();
+		if (e instanceof ProError && e.status === 429 && (e.limit === "trial" || e.limit === "trial_busy")) {
+			if (e.limit === "trial") void this.setTrialLeft(e.trial?.remaining ?? 0);
+			this.upgrade(e.message + " The style checks and readability score stay free.", "limit");
+		} else if (e instanceof ProError && e.status === 429) new InfoModal(this.app, "Daily limit reached", e.message + " The free style checks keep working.").open();
 		else if (e instanceof ProError && e.status === 401) new InfoModal(this.app, "E:LAB Pro needs attention", e.message, () => this.openSettings()).open();
 		else new Notice(`Tighten: ${(e as Error).message}`);
 	}
@@ -344,6 +381,10 @@ class TightenView extends ItemView {
 		const h = pro.createDiv({ cls: "tighten-section-title", text: "Rewrite with AI" });
 		if (!this.plugin.isPro) h.createSpan({ cls: "tighten-pro-badge", text: "PRO" });
 		pro.createDiv({ cls: "tighten-muted", text: "Works on the selected text, or on the line under the cursor. You review every change before it goes in." });
+		if (!this.plugin.isPro) {
+			const t = pro.createDiv({ cls: "tighten-trial", text: this.plugin.trialText() + " · " });
+			t.createEl("a", { text: "Get E:LAB Pro", href: buyUrl("panel") });
+		}
 		for (const m of MODES) {
 			const b = pro.createEl("button", { cls: "tighten-ai-btn" });
 			setIcon(b.createSpan({ cls: "tighten-ai-icon" }), m.icon);
@@ -378,7 +419,16 @@ class TightenView extends ItemView {
 }
 
 class RewriteModal extends Modal {
-	constructor(app: App, private heading: string, private original: string, private result: string, private remaining: number | undefined, private onAccept: (t: string) => void) {
+	constructor(
+		app: App,
+		private heading: string,
+		private original: string,
+		private result: string,
+		private remaining: string | undefined,
+		private trial: boolean,
+		private plugin: TightenPlugin,
+		private onAccept: (t: string) => void,
+	) {
 		super(app);
 	}
 	onOpen() {
@@ -393,7 +443,10 @@ class RewriteModal extends Modal {
 			if (o.type === "eq") box.createSpan({ text: o.text });
 			else box.createEl(o.type, { cls: `tighten-${o.type}`, text: o.text });
 		}
-		if (this.remaining !== undefined) c.createDiv({ cls: "tighten-muted", text: `${this.remaining} AI requests left today.` });
+		if (this.remaining !== undefined) {
+			const r = c.createDiv({ cls: "tighten-muted", text: this.remaining + " " });
+			if (this.trial) r.createEl("a", { text: "Get E:LAB Pro", href: buyUrl("rewrite") });
+		}
 		const s = new Setting(c);
 		s.addButton((b) =>
 			b.setButtonText("Copy result").onClick(() => {
@@ -418,12 +471,12 @@ class RewriteModal extends Modal {
 }
 
 class UpgradeModal extends Modal {
-	constructor(app: App, private plugin: TightenPlugin, private reason: string) {
+	constructor(app: App, private plugin: TightenPlugin, private reason: string, private from = "button") {
 		super(app);
 	}
 	onOpen() {
 		const c = this.contentEl;
-		this.titleEl.setText("This is an E:LAB Pro feature");
+		this.titleEl.setText(this.from === "limit" ? "Free trial used up for today" : "This is an E:LAB Pro feature");
 		c.addClass("tighten-upgrade");
 		c.createEl("p", { text: this.reason });
 		const ul = c.createEl("ul");
@@ -446,7 +499,7 @@ class UpgradeModal extends Modal {
 					.setButtonText("Get E:LAB Pro")
 					.setCta()
 					.onClick(() => {
-						window.open(BUY_URL);
+						window.open(buyUrl(this.from));
 						this.close();
 					}),
 			);
@@ -600,6 +653,7 @@ class TightenSettingTab extends PluginSettingTab {
 			box.createEl("p", {
 				text: "The style checks and readability score are free forever and run on your device. Pro adds AI grammar fixes and rewrites, which run on our server (Cloudflare). One E:LAB Pro key also unlocks Vault Tidy Pro, Tapescript Pro and future E:LAB plugins.",
 			});
+			box.createEl("p", { cls: "tighten-trial", text: `${this.plugin.trialText()} (no key needed, resets at midnight UTC).` });
 			box.createEl("p", { cls: "tighten-muted", text: "$4/month or $29/year · 30-day money-back guarantee · Already have a Vault Tidy Pro key? It works here too." });
 			let key = "";
 			new Setting(containerEl)
@@ -612,7 +666,7 @@ class TightenSettingTab extends PluginSettingTab {
 						.setCta()
 						.onClick(() => void this.activate(key, b)),
 				);
-			new Setting(containerEl).setName("Get E:LAB Pro").addButton((b) => b.setButtonText("See plans").onClick(() => window.open(BUY_URL)));
+			new Setting(containerEl).setName("Get E:LAB Pro").addButton((b) => b.setButtonText("See plans").onClick(() => window.open(buyUrl("settings"))));
 		}
 	}
 }
