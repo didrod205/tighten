@@ -1,7 +1,7 @@
 {
   "id": "tighten",
   "name": "Tighten",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "minAppVersion": "1.7.2",
   "description": "Offline style checks for clearer writing: long sentences, passive voice, filler words, simpler words and a readability grade. Optional Pro AI grammar fixes and rewrites.",
   "author": "E:LAB",
