@@ -2,7 +2,7 @@
 
 Style checks for clearer writing, right in the Obsidian editor. Tighten underlines long sentences, passive voice, filler words, needlessly complex words and repeated words, and gives every note a readability grade. The checks run on your device and work offline.
 
-Optional Pro features fix grammar and rewrite text with AI. Those run on our server. You can try them free 3 times a day without a key; after that they need an E:LAB Pro key (see below).
+Pro fixes grammar and rewrites text with AI. **Free to try: 3 a day, no key and no card.** Select some text and pick "Fix grammar and spelling" in the writing panel.
 
 ![Tighten marks in the editor with the writing panel](docs/overview.png)
 
@@ -33,17 +33,22 @@ Pro (E:LAB Pro):
 
 The style checks are tuned for English. The grade is a rough guide, not a rule: grade 6 to 9 reads easily for most people.
 
-## E:LAB Pro
+## Plans
 
-The free checks are free forever. Pro adds the AI features above and costs **$4/month or $29/year** with a 30-day money-back guarantee.
+| | Free | Pro |
+|---|---|---|
+| Style checks, readability grade, one-click fixes | Yes | Yes |
+| AI grammar fixes and rewrites | 3 a day | 150 a day |
+| Pro in [Vault Tidy](https://github.com/didrod205/vault-tidy), [Tapescript](https://github.com/didrod205/tapescript), [Paste Kit](https://github.com/didrod205/paste-kit) and [Mindline](https://github.com/didrod205/mindline) | | Included |
+| Price | $0 | $29/year ($2.42 a month) or $4/month |
+
+**[See Tighten Pro](https://vault-tidy.elab-studio.com/pro?src=tighten&from=readme)**. 30-day money-back guarantee, cancel anytime, and your key appears right after checkout. The checkout lists it as "Vault Tidy Pro": that is the same key.
 
 **Free daily trial:** without a key you can run **3 AI rewrites a day** (fix grammar, clearer, shorter, formal, friendly). The panel and the settings show how many are left ("Free trial: 2 AI rewrites left today"). The trial resets at midnight UTC. When it is used up, Tighten shows a dialog where you can get Pro or enter a key.
 
 ![Free trial counter in the writing panel](docs/trial.png)
 
-E:LAB Pro is one key for all E:LAB plugins: the same key unlocks Pro in [Vault Tidy](https://github.com/didrod205/vault-tidy) (AI tag cleanup), [Tapescript](https://github.com/didrod205/tapescript) (transcription) and Tighten. If you already have a Vault Tidy Pro key, paste it into Tighten's settings.
-
-Get a key: https://vault-tidy.elab-studio.com/#pricing
+If you already have a Vault Tidy Pro key, paste it into Tighten's settings.
 
 Limits: up to 6,000 characters per request and 150 AI requests per key per day (shared across E:LAB plugins).
 
@@ -56,7 +61,7 @@ Disclosures required by Obsidian's developer policies:
 - **AI rewrite (Pro or free trial):** only the selected text (or the current line) is sent to our server (`vault-tidy.elab-studio.com`, Cloudflare) and processed by Cloudflare Workers AI. We do not store the text or use it for training.
 - **Free trial:** trial requests also carry a random install ID that Tighten creates on first start and keeps in its plugin data. It is not linked to you. To enforce the daily limit the server keeps a per-day counter for that ID and for a one-way hash of your IP address; these counters hold no text and are deleted after 2 days.
 - **Licence:** when you activate a key, the key and a device name are sent to the same server.
-- **"Get E:LAB Pro" links** open `vault-tidy.elab-studio.com/pro?src=tighten&from=<place>` in your browser. The server counts clicks per day by plugin and link place only (no IP, no ID), then forwards you to the pricing page.
+- **Pro links** open `vault-tidy.elab-studio.com/pro?src=tighten&from=<place>` in your browser. The server counts clicks per day by plugin and link place only (no IP, no ID), then forwards you to the Tighten Pro page. That page counts visits and plan clicks the same way, as daily totals only.
 - No telemetry, no ads, no background requests. Details: https://vault-tidy.elab-studio.com/privacy/
 
 ## Install
