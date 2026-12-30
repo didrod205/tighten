@@ -383,7 +383,7 @@ class TightenView extends ItemView {
 		pro.createDiv({ cls: "tighten-muted", text: "Works on the selected text, or on the line under the cursor. You review every change before it goes in." });
 		if (!this.plugin.isPro) {
 			const t = pro.createDiv({ cls: "tighten-trial", text: this.plugin.trialText() + " · " });
-			t.createEl("a", { text: "Get E:LAB Pro", href: buyUrl("panel") });
+			t.createEl("a", { text: "Get 150 a day with Pro", href: buyUrl("panel") });
 		}
 		for (const m of MODES) {
 			const b = pro.createEl("button", { cls: "tighten-ai-btn" });
@@ -445,7 +445,7 @@ class RewriteModal extends Modal {
 		}
 		if (this.remaining !== undefined) {
 			const r = c.createDiv({ cls: "tighten-muted", text: this.remaining + " " });
-			if (this.trial) r.createEl("a", { text: "Get E:LAB Pro", href: buyUrl("rewrite") });
+			if (this.trial) r.createEl("a", { text: "Get 150 a day with Pro", href: buyUrl("rewrite") });
 		}
 		const s = new Setting(c);
 		s.addButton((b) =>
@@ -484,9 +484,9 @@ class UpgradeModal extends Modal {
 			"Fix grammar and spelling in any language, no API key needed",
 			"Rewrite for clarity, cut length, or change the tone",
 			"See every change as a diff before it goes into your note",
-			"The same key also unlocks Vault Tidy Pro and Tapescript Pro",
+			"The same key also unlocks Pro in Vault Tidy, Tapescript, Paste Kit and Mindline",
 		].forEach((t) => ul.createEl("li", { text: t }));
-		c.createEl("p", { cls: "tighten-muted", text: "E:LAB Pro is $4/month or $29/year. One key works in every E:LAB plugin. 30-day money-back guarantee." });
+		c.createEl("p", { cls: "tighten-muted", text: "$29/year ($2.42 a month) or $4/month. 30-day money-back guarantee, cancel anytime. Your key appears right after checkout." });
 		new Setting(c)
 			.addButton((b) =>
 				b.setButtonText("I have a key").onClick(() => {
@@ -496,7 +496,7 @@ class UpgradeModal extends Modal {
 			)
 			.addButton((b) =>
 				b
-					.setButtonText("Get E:LAB Pro")
+					.setButtonText("See plans")
 					.setCta()
 					.onClick(() => {
 						window.open(buyUrl(this.from));
@@ -651,10 +651,10 @@ class TightenSettingTab extends PluginSettingTab {
 				.addButton((b) => b.setButtonText("Deactivate on this device").onClick(() => void this.deactivate()));
 		} else {
 			box.createEl("p", {
-				text: "The style checks and readability score are free forever and run on your device. Pro adds AI grammar fixes and rewrites, which run on our server (Cloudflare). One E:LAB Pro key also unlocks Vault Tidy Pro, Tapescript Pro and future E:LAB plugins.",
+				text: "The style checks and readability score are free forever and run on your device. Pro adds AI grammar fixes and rewrites, which run on our server (Cloudflare). One E:LAB Pro key also unlocks Pro in Vault Tidy, Tapescript, Paste Kit and Mindline.",
 			});
 			box.createEl("p", { cls: "tighten-trial", text: `${this.plugin.trialText()} (no key needed, resets at midnight UTC).` });
-			box.createEl("p", { cls: "tighten-muted", text: "$4/month or $29/year · 30-day money-back guarantee · Already have a Vault Tidy Pro key? It works here too." });
+			box.createEl("p", { cls: "tighten-muted", text: "$29/year ($2.42 a month) or $4/month · 30-day money-back guarantee · Already have a Vault Tidy Pro key? It works here too." });
 			let key = "";
 			new Setting(containerEl)
 				.setName("License key")
